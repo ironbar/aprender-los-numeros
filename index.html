@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Aprender los números del 0 al 9, de uno en uno y sin distracciones." />
+    <meta name="theme-color" content="#faf9f6" />
+    <title>Aprender los números</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23faf9f6'/%3E%3Ctext x='50' y='76' text-anchor='middle' font-family='Georgia' font-size='80' fill='%23232426'%3E3%3C/text%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main class="app">
+      <button id="numberButton" class="number-button" type="button" aria-label="Mostrar otro número">
+        <span id="number" class="number" aria-live="polite" aria-atomic="true">0</span>
+      </button>
+
+      <button id="menuButton" class="menu-button" type="button" aria-expanded="false" aria-controls="numberMenu">
+        Números <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="m3 4.5 3 3 3-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
+      </button>
+
+      <section id="numberMenu" class="number-menu" aria-labelledby="menuTitle" hidden>
+        <h1 id="menuTitle">Elige los números</h1>
+        <p id="selectionNote" class="menu-note" role="status">Selecciona al menos dos.</p>
+        <div id="numberOptions" class="number-options" role="group" aria-label="Números disponibles" aria-describedby="selectionNote"></div>
+        <button id="allButton" class="menu-action" type="button">Activar todos</button>
+        <p class="menu-help">Toca la pantalla o pulsa una tecla para cambiar de número.</p>
+        <button id="closeButton" class="close-button" type="button">Listo</button>
+      </section>
+    </main>
+    <script src="script.js"></script>
+  </body>
+</html>
