@@ -54,7 +54,7 @@ test('las posiciones de la respuesta varían y cada vuelta incluye los 99 objeti
   assert.notEqual(makeDeck(first, () => 0)[0], first);
 });
 
-function setup(supported = true) {
+function setup(supported = true, savedRate = null, blockedStorage = false) {
   function element() {
     return {
       children: [], events: {}, dataset: {}, attributes: {}, textContent: '', hidden: false,
@@ -65,13 +65,17 @@ function setup(supported = true) {
       click() { if (!this.disabled) this.events.click(); }
     };
   }
-  const ids = ['correctCount', 'wrongCount', 'resetGame', 'listenNumber', 'listenLabel', 'nextNumber', 'answerOptions', 'advancedStatus'];
+  const ids = ['correctCount', 'wrongCount', 'resetGame', 'listenNumber', 'listenLabel', 'nextNumber', 'speechRate', 'answerOptions', 'advancedStatus'];
   const els = Object.fromEntries(ids.map(id => [id, element()]));
   const doc = { getElementById: id => els[id], createElement: element };
   let utterance;
   let cancels = 0;
   const win = {
     addEventListener(name, callback) { this[name] = callback; },
+    localStorage: {
+      getItem() { if (blockedStorage) throw Error('blocked'); return savedRate; },
+      setItem(key, value) { if (blockedStorage) throw Error('blocked'); savedRate = value; }
+    },
     ...(supported ? {
       SpeechSynthesisUtterance: function(text) { this.text = text; },
       speechSynthesis: {
@@ -86,7 +90,7 @@ function setup(supported = true) {
   initAdvancedGame(doc, win);
   const target = () => Array.from({length: 99}, (_, i) => i + 1).find(n => numberToSpanish(n) === utterance.text);
   const select = correct => els.answerOptions.children.find(b => (Number(b.textContent) === target()) === correct);
-  return { els, target, select, utterance: () => utterance, cancels: () => cancels };
+  return { els, target, select, utterance: () => utterance, cancels: () => cancels, savedRate: () => savedRate };
 }
 
 test('reproducción en español, repetición, acierto, error y bloqueo de doble respuesta', () => {
@@ -167,4 +171,41 @@ test('sin Web Speech API se muestra un aviso y es imposible iniciar una ronda', 
   assert.equal(app.els.listenNumber.disabled, true);
   assert.equal(app.els.advancedStatus.dataset.state, 'error');
   assert.equal(app.els.answerOptions.hidden, true);
+});
+
+test('velocidad inicial más lenta, ajustable, sin alterar la ronda ni el marcador', () => {
+  const app = setup();
+  const e = app.els;
+  assert.equal(e.speechRate.value, '0.8');
+  e.listenNumber.click();
+  const target = app.target();
+  assert.equal(app.utterance().rate, 0.8);
+  e.speechRate.value = '0.6';
+  e.speechRate.events.change();
+  assert.equal(app.savedRate(), '0.6');
+  app.utterance().onend();
+  e.listenNumber.click();
+  assert.equal(app.target(), target);
+  assert.equal(app.utterance().rate, 0.6);
+  app.utterance().onend();
+  app.select(true).click();
+  e.nextNumber.click();
+  assert.equal(app.utterance().rate, 0.6);
+  assert.equal(e.correctCount.textContent, '1');
+  e.resetGame.click();
+  assert.equal(e.speechRate.value, '0.6');
+  assert.equal(setup(true, app.savedRate()).els.speechRate.value, '0.6');
+});
+
+test('velocidad guardada válida, inválida y almacenamiento bloqueado', () => {
+  const restored = setup(true, '1.2');
+  restored.els.listenNumber.click();
+  assert.equal(restored.utterance().rate, 1.2);
+  assert.equal(setup(true, '4').els.speechRate.value, '0.8');
+  const app = setup(true, null, true);
+  app.els.speechRate.value = '0.7';
+  app.els.speechRate.events.change();
+  app.els.listenNumber.click();
+  assert.equal(app.utterance().rate, 0.7);
+  assert.equal(setup(false).els.speechRate.disabled, true);
 });

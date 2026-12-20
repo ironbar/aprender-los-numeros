@@ -1,6 +1,10 @@
 (function () {
   'use strict';
 
+  const defaultSpeechRate = 0.8;
+  const speechRates = [0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.2];
+  const speechRateKey = 'aprender-los-numeros.speech-rate.v1';
+
   const targets = Array.from({ length: 99 }, (_, index) => index + 1);
   const smallNames = [
     'cero', 'uno', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve',
@@ -75,10 +79,28 @@
     const listenButton = el('listenNumber');
     const listenLabel = el('listenLabel');
     const nextButton = el('nextNumber');
+    const rateSelect = el('speechRate');
     const optionsContainer = el('answerOptions');
     const status = el('advancedStatus');
     const supported = Boolean(win.speechSynthesis && win.SpeechSynthesisUtterance);
     const synthesis = supported ? win.speechSynthesis : null;
+
+    let speechRate = defaultSpeechRate;
+    try {
+      const storedRate = Number(win.localStorage.getItem(speechRateKey));
+      if (speechRates.includes(storedRate)) speechRate = storedRate;
+    } catch { /* El juego funciona también sin almacenamiento. */ }
+    rateSelect.value = String(speechRate);
+    rateSelect.disabled = !supported;
+    rateSelect.addEventListener('change', () => {
+      const rate = Number(rateSelect.value);
+      if (!speechRates.includes(rate)) {
+        rateSelect.value = String(speechRate);
+        return;
+      }
+      speechRate = rate;
+      try { win.localStorage.setItem(speechRateKey, String(speechRate)); } catch { /* Opcional. */ }
+    });
 
     let target = null;
     let deck = [];
@@ -121,7 +143,7 @@
       if (!supported || target === null || activeSpeech) return;
       const utterance = new win.SpeechSynthesisUtterance(numberToSpanish(target));
       utterance.lang = 'es-ES';
-      utterance.rate = 0.9;
+      utterance.rate = speechRate;
       const voices = synthesis.getVoices();
       const spanishVoice = voices.find(voice => voice.lang.toLowerCase() === 'es-es')
         || voices.find(voice => voice.lang.toLowerCase().startsWith('es'));

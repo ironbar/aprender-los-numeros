@@ -13,7 +13,7 @@ Una web para aprender los números sin distracciones.
 
 ## Modo avanzado (1–99)
 
-- Escucha el nombre del número en español mediante la síntesis de voz del navegador (Web Speech API, preferencia por una voz es-ES). Puedes repetir el audio tantas veces como quieras.
+- Escucha el nombre del número en español mediante la síntesis de voz del navegador (Web Speech API, preferencia por una voz es-ES). Puedes repetir el audio tantas veces como quieras. Usa el menú «Velocidad» para ajustar la lectura de 0,5× a 1,2× (0,8× por defecto); la elección se guarda en el navegador y se aplica a la siguiente reproducción.
 - Elige entre seis opciones: se incluyen números que comparten decena o unidad y, si es distinto, el de las cifras invertidas. Para números de una cifra se mezclan distractores de una y dos cifras.
 - Cada vuelta recorre los 99 números en orden aleatorio y no hay repeticiones consecutivas.
 - Marcador de aciertos y errores. Se cuenta una sola respuesta por ronda; la solución se ilumina en verde y, si hay error, la respuesta elegida aparece en rojo. Pulsa «Siguiente número» para continuar o «Reiniciar» para empezar de cero.
