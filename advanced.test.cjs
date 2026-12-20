@@ -1,0 +1,170 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { numberToSpanish, makeOptions, makeDeck, initAdvancedGame } = require('./advanced.js');
+
+test('nombres en español del 1 al 99, incluidos casos irregulares y acentos', () => {
+  const cases = {1:'uno', 9:'nueve', 10:'diez', 11:'once', 15:'quince', 16:'dieciséis',
+    19:'diecinueve', 20:'veinte', 21:'veintiuno', 22:'veintidós', 23:'veintitrés',
+    26:'veintiséis', 29:'veintinueve', 30:'treinta', 35:'treinta y cinco',
+    40:'cuarenta', 53:'cincuenta y tres', 60:'sesenta', 71:'setenta y uno',
+    80:'ochenta', 90:'noventa', 99:'noventa y nueve'};
+  for (const [number, word] of Object.entries(cases)) assert.equal(numberToSpanish(Number(number)), word);
+  assert.equal(new Set(Array.from({length: 99}, (_, i) => numberToSpanish(i + 1))).size, 99);
+  assert.throws(() => numberToSpanish(0), RangeError);
+  assert.throws(() => numberToSpanish(100), RangeError);
+});
+
+test('todos los objetivos: seis opciones válidas, únicas y una sola solución', () => {
+  for (let target = 1; target <= 99; target++) {
+    for (let i = 0; i < 100; i++) {
+      const options = makeOptions(target);
+      assert.equal(options.length, 6);
+      assert.equal(new Set(options).size, 6);
+      assert.ok(options.includes(target));
+      assert.ok(options.every(n => Number.isInteger(n) && n >= 1 && n <= 99));
+      const wrong = options.filter(n => n !== target);
+      if (target < 10) {
+        assert.equal(options.filter(n => n < 10).length, 3);
+        assert.ok(wrong.includes(target * 10));
+        assert.ok(wrong.some(n => n >= 10 && n % 10 === target));
+        continue;
+      }
+      const tens = Math.floor(target / 10);
+      const units = target % 10;
+      const reverse = units * 10 + tens;
+      if (reverse !== target) assert.ok(wrong.includes(reverse));
+      assert.ok(wrong.filter(n => Math.floor(n / 10) === tens).length >= 2);
+      assert.ok(wrong.filter(n => n % 10 === units).length >= 2);
+      assert.ok(wrong.every(n => n === reverse || Math.floor(n / 10) === tens || n % 10 === units));
+    }
+  }
+});
+
+test('las posiciones de la respuesta varían y cada vuelta incluye los 99 objetivos', () => {
+  const positions = new Set(Array.from({length: 100}, () => makeOptions(35).indexOf(35)));
+  assert.equal(positions.size, 6);
+  let previous = null;
+  for (let i = 0; i < 100; i++) {
+    const deck = makeDeck(previous);
+    assert.deepEqual([...deck].sort((a,b) => a-b), Array.from({length: 99}, (_, index) => index + 1));
+    assert.notEqual(deck[0], previous);
+    previous = deck[98];
+  }
+  const first = makeDeck(null, () => 0)[0];
+  assert.notEqual(makeDeck(first, () => 0)[0], first);
+});
+
+function setup(supported = true) {
+  function element() {
+    return {
+      children: [], events: {}, dataset: {}, attributes: {}, textContent: '', hidden: false,
+      addEventListener(name, callback) { this.events[name] = callback; },
+      setAttribute(name, value) { this.attributes[name] = value; },
+      replaceChildren(...children) { this.children = children; },
+      focus() { this.focused = true; },
+      click() { if (!this.disabled) this.events.click(); }
+    };
+  }
+  const ids = ['correctCount', 'wrongCount', 'resetGame', 'listenNumber', 'listenLabel', 'nextNumber', 'answerOptions', 'advancedStatus'];
+  const els = Object.fromEntries(ids.map(id => [id, element()]));
+  const doc = { getElementById: id => els[id], createElement: element };
+  let utterance;
+  let cancels = 0;
+  const win = {
+    addEventListener(name, callback) { this[name] = callback; },
+    ...(supported ? {
+      SpeechSynthesisUtterance: function(text) { this.text = text; },
+      speechSynthesis: {
+        getVoices: () => [{lang:'en-US'}, {lang:'es-MX'}, {lang:'es-ES'}],
+        speak(value) { utterance = value; },
+        cancel() { cancels++; },
+      }
+    } : {})
+  };
+  els.correctCount.textContent = els.wrongCount.textContent = '0';
+  els.answerOptions.hidden = true;
+  initAdvancedGame(doc, win);
+  const target = () => Array.from({length: 99}, (_, i) => i + 1).find(n => numberToSpanish(n) === utterance.text);
+  const select = correct => els.answerOptions.children.find(b => (Number(b.textContent) === target()) === correct);
+  return { els, target, select, utterance: () => utterance, cancels: () => cancels };
+}
+
+test('reproducción en español, repetición, acierto, error y bloqueo de doble respuesta', () => {
+  const app = setup();
+  const e = app.els;
+  e.listenNumber.click();
+  const initial = app.target();
+  assert.equal(e.answerOptions.children.length, 6);
+  assert.ok(e.answerOptions.children.every(b => b.disabled));
+  assert.equal(app.utterance().lang, 'es-ES');
+  assert.equal(app.utterance().voice.lang, 'es-ES');
+  app.utterance().onend();
+  assert.ok(e.answerOptions.children.every(b => !b.disabled));
+  const options = e.answerOptions.children;
+  e.listenNumber.click();
+  assert.equal(app.target(), initial);
+  assert.equal(e.answerOptions.children, options);
+  app.utterance().onend();
+  const answer = app.select(true);
+  answer.click();
+  assert.equal(e.correctCount.textContent, '1');
+  assert.equal(e.wrongCount.textContent, '0');
+  assert.equal(answer.dataset.result, 'correct');
+  answer.events.click(); // Ni siquiera un evento duplicado aumenta el marcador.
+  assert.equal(e.correctCount.textContent, '1');
+  assert.equal(e.nextNumber.hidden, false);
+  e.nextNumber.click();
+  assert.notEqual(app.target(), initial);
+  app.utterance().onend();
+  const mistake = app.select(false);
+  mistake.click();
+  assert.equal(e.correctCount.textContent, '1');
+  assert.equal(e.wrongCount.textContent, '1');
+  assert.equal(mistake.dataset.result, 'wrong');
+  assert.equal(app.select(true).dataset.result, 'correct');
+  assert.ok(e.advancedStatus.textContent.includes(String(app.target())));
+  e.resetGame.click();
+  assert.equal(e.correctCount.textContent, '0');
+  assert.equal(e.wrongCount.textContent, '0');
+  assert.equal(e.answerOptions.hidden, true);
+  assert.equal(e.nextNumber.hidden, true);
+});
+
+test('fallo de síntesis: reintentar sin revelar la solución ni contar una respuesta', () => {
+  const app = setup();
+  const e = app.els;
+  e.listenNumber.click();
+  const target = app.target();
+  app.utterance().onerror();
+  assert.equal(e.advancedStatus.dataset.state, 'error');
+  assert.ok(e.answerOptions.children.every(b => b.disabled));
+  assert.equal(e.listenNumber.disabled, false);
+  e.listenNumber.click();
+  assert.equal(app.target(), target);
+  app.utterance().onend();
+  assert.ok(e.answerOptions.children.every(b => !b.disabled));
+  assert.equal(e.correctCount.textContent, '0');
+  assert.equal(e.wrongCount.textContent, '0');
+});
+
+test('reiniciar durante la reproducción ignora el final de una locución antigua', () => {
+  const app = setup();
+  const e = app.els;
+  e.listenNumber.click();
+  const staleEnd = app.utterance().onend;
+  e.resetGame.click();
+  assert.equal(app.cancels(), 1);
+  staleEnd();
+  assert.equal(e.answerOptions.hidden, true);
+  assert.equal(e.listenNumber.disabled, false);
+  e.listenNumber.click();
+  app.utterance().onend();
+  assert.ok(e.answerOptions.children.every(b => !b.disabled));
+});
+
+test('sin Web Speech API se muestra un aviso y es imposible iniciar una ronda', () => {
+  const app = setup(false);
+  assert.equal(app.els.listenNumber.disabled, true);
+  assert.equal(app.els.advancedStatus.dataset.state, 'error');
+  assert.equal(app.els.answerOptions.hidden, true);
+});

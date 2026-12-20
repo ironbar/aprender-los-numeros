@@ -1,13 +1,23 @@
 # Aprender los números
 
-Una web para reconocer los números **del 0 al 9**, sin distracciones.
+Una web para aprender los números sin distracciones.
+
+## Modo básico (0–9)
 
 - Un único número grande sobre un fondo claro.
 - Toca la pantalla o pulsa una tecla para avanzar. El propio número es un botón accesible con Enter o espacio.
 - Menú «Números» arriba a la derecha para elegir los que aparecen, con un mínimo de dos. La selección se guarda en este navegador.
 - Cinco familias tipográficas del sistema, alternadas al azar sin repetir la misma familia consecutivamente. La fuente concreta depende de las instaladas en el dispositivo; se incluyen alternativas serif, sans serif y monoespaciadas.
 - El mismo mecanismo de selección que [aprender-colores](https://github.com/ironbar/aprender-colores): una cola barajada sin duplicados, excluyendo el número actual cada vez que se rellena. No hay repeticiones consecutivas.
-- Sin sonidos, efectos, contadores, dependencias ni peticiones a servicios externos.
+- Sin sonidos, efectos ni contadores.
+
+## Modo avanzado (1–99)
+
+- Escucha el nombre del número en español mediante la síntesis de voz del navegador (Web Speech API, preferencia por una voz es-ES). Puedes repetir el audio tantas veces como quieras.
+- Elige entre seis opciones: se incluyen números que comparten decena o unidad y, si es distinto, el de las cifras invertidas. Para números de una cifra se mezclan distractores de una y dos cifras.
+- Cada vuelta recorre los 99 números en orden aleatorio y no hay repeticiones consecutivas.
+- Marcador de aciertos y errores. Se cuenta una sola respuesta por ronda; la solución se ilumina en verde y, si hay error, la respuesta elegida aparece en rojo. Pulsa «Siguiente número» para continuar o «Reiniciar» para empezar de cero.
+- No requiere dependencias ni un servicio de voz propio. La disponibilidad de voces y su conexión dependen del navegador y del sistema operativo.
 
 ## GitHub Pages
 
@@ -21,6 +31,6 @@ No requiere instalación ni compilación. También puedes abrir `index.html` dir
 
 ## Comprobaciones
 
-Con Node.js instalado: `node --test`. Comprueba la selección, el almacenamiento, el cambio de fuente y la cola sin repeticiones, también en sus límites.
+Con Node.js instalado: `node --test`. Comprueba la selección, el almacenamiento, el cambio de fuente, las colas sin repeticiones, los distractores de los 99 números, sus nombres en español y la interacción del modo avanzado.
 
 Inspirado en [aprender-colores](https://github.com/ironbar/aprender-colores) y [aprender-a-leer](https://github.com/ironbar/aprender-a-leer).
