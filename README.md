@@ -11,6 +11,12 @@ Una web para aprender los números sin distracciones.
 - El mismo mecanismo de selección que [aprender-colores](https://github.com/ironbar/aprender-colores): una cola barajada sin duplicados, excluyendo el número actual cada vez que se rellena. No hay repeticiones consecutivas.
 - Sin sonidos, efectos ni contadores.
 
+## Modo intermedio (decenas del 10 al 90)
+
+- Escucha únicamente los nombres de las nueve decenas: diez, veinte, treinta, cuarenta, cincuenta, sesenta, setenta, ochenta y noventa.
+- Las seis opciones también son siempre decenas, sin números de una cifra ni otros números intermedios. Sesenta y setenta aparecen juntas cuando una de ellas es la respuesta correcta.
+- Cada vuelta incluye las nueve decenas en orden aleatorio. Comparte con el modo avanzado el marcador, el control de velocidad y la posibilidad de repetir el audio.
+
 ## Modo avanzado (1–99)
 
 - Escucha el nombre del número en español mediante la síntesis de voz del navegador (Web Speech API, preferencia por una voz es-ES). Puedes repetir el audio tantas veces como quieras. Usa el menú «Velocidad» para ajustar la lectura de 0,5× a 1,2× (0,8× por defecto); la elección se guarda en el navegador y se aplica a la siguiente reproducción.

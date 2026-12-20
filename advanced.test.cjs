@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { numberToSpanish, makeOptions, makeDeck, initAdvancedGame } = require('./advanced.js');
+const { numberToSpanish, makeOptions, makeTensOptions, makeDeck, initAdvancedGame } = require('./advanced.js');
 
 test('nombres en español del 1 al 99, incluidos casos irregulares y acentos', () => {
   const cases = {1:'uno', 9:'nueve', 10:'diez', 11:'once', 15:'quince', 16:'dieciséis',
@@ -54,7 +54,7 @@ test('las posiciones de la respuesta varían y cada vuelta incluye los 99 objeti
   assert.notEqual(makeDeck(first, () => 0)[0], first);
 });
 
-function setup(supported = true, savedRate = null, blockedStorage = false) {
+function setup(supported = true, savedRate = null, blockedStorage = false, mode = 'advanced') {
   function element() {
     return {
       children: [], events: {}, dataset: {}, attributes: {}, textContent: '', hidden: false,
@@ -87,7 +87,7 @@ function setup(supported = true, savedRate = null, blockedStorage = false) {
   };
   els.correctCount.textContent = els.wrongCount.textContent = '0';
   els.answerOptions.hidden = true;
-  initAdvancedGame(doc, win);
+  initAdvancedGame(doc, win, mode);
   const target = () => Array.from({length: 99}, (_, i) => i + 1).find(n => numberToSpanish(n) === utterance.text);
   const select = correct => els.answerOptions.children.find(b => (Number(b.textContent) === target()) === correct);
   return { els, target, select, utterance: () => utterance, cancels: () => cancels, savedRate: () => savedRate };
@@ -208,4 +208,53 @@ test('velocidad guardada válida, inválida y almacenamiento bloqueado', () => {
   app.els.listenNumber.click();
   assert.equal(app.utterance().rate, 0.7);
   assert.equal(setup(false).els.speechRate.disabled, true);
+});
+
+test('modo intermedio: solo decenas, seis respuestas únicas y confusión 60/70', () => {
+  const tens = [10,20,30,40,50,60,70,80,90];
+  for (const target of tens) {
+    for (let i = 0; i < 100; i++) {
+      const options = makeTensOptions(target);
+      assert.equal(options.length, 6);
+      assert.equal(new Set(options).size, 6);
+      assert.ok(options.includes(target));
+      assert.ok(options.every(n => tens.includes(n)));
+      if (target === 60) assert.ok(options.includes(70));
+      if (target === 70) assert.ok(options.includes(60));
+    }
+  }
+  assert.throws(() => makeTensOptions(35), RangeError);
+});
+
+test('modo intermedio: recorre las nueve decenas, mantiene sonido y marcador', () => {
+  const tens = [10,20,30,40,50,60,70,80,90];
+  const app = setup(true, '0.7', false, 'tens');
+  const e = app.els;
+  e.listenNumber.click();
+  let previous = null;
+  for (let cycle = 0; cycle < 3; cycle++) {
+    const seen = [];
+    for (let i = 0; i < 9; i++) {
+      assert.ok(tens.includes(app.target()));
+      assert.notEqual(app.target(), previous);
+      assert.equal(app.utterance().rate, 0.7);
+      const options = e.answerOptions.children.map(b => Number(b.textContent));
+      assert.equal(options.length, 6);
+      assert.equal(new Set(options).size, 6);
+      assert.ok(options.every(n => tens.includes(n)));
+      assert.ok(options.includes(app.target()));
+      previous = app.target();
+      seen.push(previous);
+      app.utterance().onend();
+      app.select(i !== 0).click();
+      e.nextNumber.click();
+    }
+    assert.deepEqual(seen.sort((a,b) => a-b), tens);
+  }
+  assert.equal(e.correctCount.textContent, '24');
+  assert.equal(e.wrongCount.textContent, '3');
+  e.resetGame.click();
+  assert.ok(e.advancedStatus.textContent.includes('decena'));
+  assert.equal(e.correctCount.textContent, '0');
+  assert.equal(e.wrongCount.textContent, '0');
 });

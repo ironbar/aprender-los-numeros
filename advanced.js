@@ -6,6 +6,7 @@
   const speechRateKey = 'aprender-los-numeros.speech-rate.v1';
 
   const targets = Array.from({ length: 99 }, (_, index) => index + 1);
+  const tensTargets = targets.filter(number => number % 10 === 0);
   const smallNames = [
     'cero', 'uno', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve',
     'diez', 'once', 'doce', 'trece', 'catorce', 'quince', 'dieciséis',
@@ -32,9 +33,9 @@
     return result;
   }
 
-  function makeDeck(previous, random = Math.random) {
-    const deck = shuffle(targets, random);
-    // Cada vuelta contiene los 99 números; evita repetir en el límite de dos vueltas.
+  function makeDeck(previous, random = Math.random, pool = targets) {
+    const deck = shuffle(pool, random);
+    // Cada vuelta contiene todos los números del modo; evita repetir al cambiar de vuelta.
     if (deck[0] === previous) [deck[0], deck[1]] = [deck[1], deck[0]];
     return deck;
   }
@@ -71,7 +72,23 @@
     return shuffle([...chosen], random);
   }
 
-  function initAdvancedGame(doc, win) {
+  function makeTensOptions(target, random = Math.random) {
+    if (!tensTargets.includes(target)) throw new RangeError('Se esperaba una decena del 10 al 90');
+    const chosen = [target];
+    // «Sesenta» y «setenta» son especialmente fáciles de confundir al escucharlas.
+    if (target === 60) chosen.push(70);
+    if (target === 70) chosen.push(60);
+    const remaining = shuffle(tensTargets.filter(n => !chosen.includes(n)), random);
+    return shuffle([...chosen, ...remaining.slice(0, 6 - chosen.length)], random);
+  }
+
+  function initAdvancedGame(doc, win, mode = 'advanced') {
+    const tensMode = mode === 'tens';
+    const pool = tensMode ? tensTargets : targets;
+    const generateOptions = tensMode ? makeTensOptions : makeOptions;
+    const initialPrompt = tensMode
+      ? 'Escucha la decena y elige una de las seis opciones.'
+      : 'Escucha el número y elige una de las seis opciones.';
     const el = id => doc.getElementById(id);
     const correctCount = el('correctCount');
     const wrongCount = el('wrongCount');
@@ -156,7 +173,7 @@
         activeSpeech = null;
         if (success) {
           heard = true;
-          if (!answered) setStatus('Elige el número que has escuchado.');
+          if (!answered) setStatus(tensMode ? 'Elige la decena que has escuchado.' : 'Elige el número que has escuchado.');
           else showAnswerFeedback();
         } else {
           setStatus('No se ha podido reproducir el audio. Vuelve a intentarlo.', 'error');
@@ -205,11 +222,11 @@
     function startRound() {
       if (!supported) return;
       cancelSpeech();
-      if (!deck.length) deck = makeDeck(target);
+      if (!deck.length) deck = makeDeck(target, Math.random, pool);
       target = deck.shift();
       answered = false;
       heard = false;
-      options = makeOptions(target).map(number => {
+      options = generateOptions(target).map(number => {
         const button = doc.createElement('button');
         button.type = 'button';
         button.className = 'answer-option';
@@ -231,7 +248,7 @@
       answered = heard = false;
       optionsContainer.replaceChildren();
       optionsContainer.hidden = true;
-      setStatus('Escucha el número y elige una de las seis opciones.');
+      setStatus(initialPrompt);
       updateScore();
       updateControls();
       listenButton.focus({ preventScroll: true });
@@ -256,8 +273,8 @@
   }
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { numberToSpanish, makeOptions, makeDeck, initAdvancedGame };
+    module.exports = { numberToSpanish, makeOptions, makeTensOptions, makeDeck, initAdvancedGame };
   } else {
-    initAdvancedGame(document, window);
+    initAdvancedGame(document, window, document.body.dataset.mode);
   }
 })();

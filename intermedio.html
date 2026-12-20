@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Escucha y reconoce las decenas del 10 al 90." />
+    <meta name="theme-color" content="#faf9f6" />
+    <title>Modo intermedio · Aprender los números</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23faf9f6'/%3E%3Ctext x='50' y='76' text-anchor='middle' font-family='Georgia' font-size='80' fill='%23232426'%3E3%3C/text%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body data-mode="tens">
+    <main class="advanced-app">
+      <header class="advanced-header">
+        <a class="advanced-back" href="index.html">← Básico</a>
+        <div class="scoreboard" aria-label="Marcador" aria-live="polite" aria-atomic="true">
+          <span class="score score-correct"><span>Aciertos</span><strong id="correctCount">0</strong></span>
+          <span class="score score-wrong"><span>Errores</span><strong id="wrongCount">0</strong></span>
+        </div>
+        <div class="advanced-controls">
+          <label class="speed-control">
+            <span>Velocidad</span>
+            <select id="speechRate" class="speed-select" aria-label="Velocidad de voz">
+              <option value="0.5">0,5×</option>
+              <option value="0.6">0,6×</option>
+              <option value="0.7">0,7×</option>
+              <option value="0.8" selected>0,8×</option>
+              <option value="0.9">0,9×</option>
+              <option value="1">1×</option>
+              <option value="1.1">1,1×</option>
+              <option value="1.2">1,2×</option>
+            </select>
+          </label>
+          <button id="resetGame" class="reset-button" type="button" disabled>Reiniciar</button>
+        </div>
+      </header>
+      <section class="advanced-game" aria-labelledby="advancedTitle">
+        <h1 id="advancedTitle">¿Qué decena escuchas?</h1>
+        <p id="advancedStatus" class="advanced-status" role="status">Escucha la decena y elige una de las seis opciones.</p>
+        <div class="speech-actions">
+          <button id="listenNumber" class="listen-button" type="button">
+            <span aria-hidden="true">🔊</span> <span id="listenLabel">Escuchar número</span>
+          </button>
+          <button id="nextNumber" class="next-button" type="button" hidden>Siguiente número <span aria-hidden="true">➡️</span></button>
+        </div>
+        <div id="answerOptions" class="answer-options" role="group" aria-label="Elige la decena que has escuchado" hidden></div>
+        <noscript>Activa JavaScript para jugar.</noscript>
+      </section>
+    </main>
+    <script src="advanced.js"></script>
+  </body>
+</html>
