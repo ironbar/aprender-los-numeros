@@ -82,6 +82,66 @@
     return shuffle([...chosen, ...remaining.slice(0, 6 - chosen.length)], random);
   }
 
+  // Efectos breves y distintos, generados localmente sin archivos ni servicios de audio.
+  function createFeedbackSound(win) {
+    let context = null;
+    const activeNotes = new Set();
+
+    function prepare() {
+      const AudioContext = win.AudioContext || win.webkitAudioContext;
+      if (!AudioContext) return;
+      try {
+        if (!context) context = new AudioContext();
+        // La activación debe ocurrir durante el clic, antes de esperar a la voz.
+        if (context.state === 'suspended') context.resume().catch(() => {});
+      } catch { /* La corrección visual y la voz siguen funcionando. */ }
+    }
+
+    function stop() {
+      for (const note of activeNotes) {
+        try { note.oscillator.stop(); } catch { /* Ya había terminado. */ }
+        note.oscillator.disconnect();
+        note.gain.disconnect();
+      }
+      activeNotes.clear();
+    }
+
+    function play(correct) {
+      if (!context || context.state !== 'running') return;
+      stop();
+      // Tres notas ascendentes de acierto y dos descendentes, suaves, de error.
+      const frequencies = correct ? [523.25, 659.25, 783.99] : [392, 261.63];
+      const start = context.currentTime + 0.015;
+      try {
+        frequencies.forEach((frequency, index) => {
+          const noteStart = start + index * 0.115;
+          const noteEnd = noteStart + 0.17;
+          const oscillator = context.createOscillator();
+          const gain = context.createGain();
+          const note = { oscillator, gain };
+          oscillator.type = 'triangle';
+          oscillator.frequency.setValueAtTime(frequency, noteStart);
+          gain.gain.setValueAtTime(0.0001, noteStart);
+          gain.gain.exponentialRampToValueAtTime(0.09, noteStart + 0.018);
+          gain.gain.exponentialRampToValueAtTime(0.0001, noteEnd);
+          oscillator.connect(gain);
+          gain.connect(context.destination);
+          activeNotes.add(note);
+          oscillator.onended = () => {
+            if (activeNotes.delete(note)) {
+              oscillator.disconnect();
+              gain.disconnect();
+            }
+          };
+          oscillator.start(noteStart);
+          oscillator.stop(noteEnd);
+        });
+      } catch { stop(); }
+    }
+
+    return { prepare, play, stop };
+  }
+
   function initAdvancedGame(doc, win, mode = 'advanced') {
     const tensMode = mode === 'tens';
     const pool = tensMode ? tensTargets : targets;
@@ -101,6 +161,7 @@
     const status = el('advancedStatus');
     const supported = Boolean(win.speechSynthesis && win.SpeechSynthesisUtterance);
     const synthesis = supported ? win.speechSynthesis : null;
+    const feedbackSound = createFeedbackSound(win);
 
     let speechRate = defaultSpeechRate;
     try {
@@ -140,7 +201,8 @@
       listenLabel.textContent = activeSpeech ? 'Escuchando…' : (target === null || !heard ? 'Escuchar número' : 'Volver a escuchar');
       nextButton.hidden = !answered;
       resetButton.disabled = target === null;
-      options.forEach(button => { button.disabled = !heard || answered || Boolean(activeSpeech); });
+      // Tras contestar, las mismas tarjetas pasan a ser botones de escucha.
+      options.forEach(button => { button.disabled = !heard || Boolean(activeSpeech); });
     }
 
     function updateScore() {
@@ -149,6 +211,7 @@
     }
 
     function cancelSpeech() {
+      feedbackSound.stop();
       if (!activeSpeech) return;
       const previous = activeSpeech;
       activeSpeech = null;
@@ -156,9 +219,10 @@
       synthesis.cancel();
     }
 
-    function playNumber(focusOptions = false) {
-      if (!supported || target === null || activeSpeech) return;
-      const utterance = new win.SpeechSynthesisUtterance(numberToSpanish(target));
+    function playNumber(number = target, focusOptions = false, feedback = null, reviewButton = null) {
+      if (!supported || number === null || activeSpeech) return;
+      feedbackSound.stop();
+      const utterance = new win.SpeechSynthesisUtterance(numberToSpanish(number));
       utterance.lang = 'es-ES';
       utterance.rate = speechRate;
       const voices = synthesis.getVoices();
@@ -179,8 +243,13 @@
           setStatus('No se ha podido reproducir el audio. Vuelve a intentarlo.', 'error');
         }
         updateControls();
+        // Solo una respuesta nueva emite el efecto, después de pronunciarla.
+        // Las escuchas posteriores sirven para practicar sin puntuar.
+        if (feedback !== null) feedbackSound.play(feedback);
         if (success && focusOptions && !answered) options[0].focus({ preventScroll: true });
-        else if (!success || !answered) listenButton.focus({ preventScroll: true });
+        else if (reviewButton && (doc.activeElement === doc.body || doc.activeElement === reviewButton)) {
+          reviewButton.focus({ preventScroll: true });
+        } else if (!success || !answered) listenButton.focus({ preventScroll: true });
       }
       utterance.onend = () => finish(true);
       utterance.onerror = () => finish(false);
@@ -193,8 +262,8 @@
     }
 
     function showAnswerFeedback() {
-      if (answerWasCorrect) setStatus('¡Muy bien!', 'correct');
-      else setStatus('El número era el ' + target + '.', 'wrong');
+      if (answerWasCorrect) setStatus('¡Muy bien! Pulsa los altavoces para practicar.', 'correct');
+      else setStatus('El número era el ' + target + '. Escucha las opciones para comparar.', 'wrong');
     }
 
     function choose(number) {
@@ -206,15 +275,20 @@
       showAnswerFeedback();
       options.forEach(button => {
         const value = Number(button.textContent);
+        button.dataset.listenable = 'true';
+        let description = '';
         if (value === target) {
           button.dataset.result = 'correct';
-          button.setAttribute('aria-label', value + ', respuesta correcta');
+          description = ', respuesta correcta';
         } else if (value === number) {
           button.dataset.result = 'wrong';
-          button.setAttribute('aria-label', value + ', respuesta incorrecta');
+          description = ', respuesta incorrecta';
         }
+        button.setAttribute('aria-label', 'Escuchar ' + value + description);
       });
       updateScore();
+      feedbackSound.prepare();
+      playNumber(number, false, answerWasCorrect);
       updateControls();
       nextButton.focus({ preventScroll: true });
     }
@@ -231,12 +305,15 @@
         button.type = 'button';
         button.className = 'answer-option';
         button.textContent = String(number);
-        button.addEventListener('click', () => choose(number));
+        button.addEventListener('click', () => {
+          if (answered) playNumber(number, false, null, button);
+          else choose(number);
+        });
         return button;
       });
       optionsContainer.replaceChildren(...options);
       optionsContainer.hidden = false;
-      playNumber(true);
+      playNumber(target, true);
     }
 
     function resetGame() {

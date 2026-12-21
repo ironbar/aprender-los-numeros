@@ -70,7 +70,24 @@ function setup(supported = true, savedRate = null, blockedStorage = false, mode 
   const doc = { getElementById: id => els[id], createElement: element };
   let utterance;
   let cancels = 0;
+  const tones = [];
   const win = {
+    AudioContext: class {
+      constructor() { this.state = 'running'; this.currentTime = 0; this.destination = {}; }
+      createOscillator() {
+        return {
+          frequency: { setValueAtTime(value) { tones.push(value); } },
+          connect() {}, disconnect() {}, start() {}, stop() {},
+        };
+      }
+      createGain() {
+        return {
+          gain: { setValueAtTime() {}, exponentialRampToValueAtTime() {} },
+          connect() {}, disconnect() {},
+        };
+      }
+    },
+
     addEventListener(name, callback) { this[name] = callback; },
     localStorage: {
       getItem() { if (blockedStorage) throw Error('blocked'); return savedRate; },
@@ -90,7 +107,7 @@ function setup(supported = true, savedRate = null, blockedStorage = false, mode 
   initAdvancedGame(doc, win, mode);
   const target = () => Array.from({length: 99}, (_, i) => i + 1).find(n => numberToSpanish(n) === utterance.text);
   const select = correct => els.answerOptions.children.find(b => (Number(b.textContent) === target()) === correct);
-  return { els, target, select, utterance: () => utterance, cancels: () => cancels, savedRate: () => savedRate };
+  return { els, target, select, utterance: () => utterance, cancels: () => cancels, savedRate: () => savedRate, tones };
 }
 
 test('reproducción en español, repetición, acierto, error y bloqueo de doble respuesta', () => {
@@ -120,13 +137,15 @@ test('reproducción en español, repetición, acierto, error y bloqueo de doble 
   e.nextNumber.click();
   assert.notEqual(app.target(), initial);
   app.utterance().onend();
+  const targetBeforeMistake = app.target();
+  const correctOption = app.select(true);
   const mistake = app.select(false);
   mistake.click();
   assert.equal(e.correctCount.textContent, '1');
   assert.equal(e.wrongCount.textContent, '1');
   assert.equal(mistake.dataset.result, 'wrong');
-  assert.equal(app.select(true).dataset.result, 'correct');
-  assert.ok(e.advancedStatus.textContent.includes(String(app.target())));
+  assert.equal(correctOption.dataset.result, 'correct');
+  assert.ok(e.advancedStatus.textContent.includes(String(targetBeforeMistake)));
   e.resetGame.click();
   assert.equal(e.correctCount.textContent, '0');
   assert.equal(e.wrongCount.textContent, '0');
@@ -257,4 +276,61 @@ test('modo intermedio: recorre las nueve decenas, mantiene sonido y marcador', (
   assert.ok(e.advancedStatus.textContent.includes('decena'));
   assert.equal(e.correctCount.textContent, '0');
   assert.equal(e.wrongCount.textContent, '0');
+});
+
+for (const mode of ['advanced', 'tens']) {
+  test('pronuncia la opción elegida, emite el efecto y permite comparar sin puntuar (' + mode + ')', () => {
+    const app = setup(true, '0.7', false, mode);
+    const e = app.els;
+    e.listenNumber.click();
+    const target = app.target();
+    const buttons = e.answerOptions.children;
+    assert.ok(buttons.every(b => b.dataset.listenable === undefined));
+    app.utterance().onend();
+    const mistake = app.select(false);
+    const chosen = Number(mistake.textContent);
+    mistake.click();
+    assert.equal(app.utterance().text, numberToSpanish(chosen));
+    assert.equal(app.utterance().rate, 0.7);
+    assert.deepEqual(app.tones, []); // Primero se oye el número.
+    assert.equal(e.wrongCount.textContent, '1');
+    assert.ok(buttons.every(b => b.dataset.listenable === 'true'));
+    assert.ok(buttons.every(b => b.disabled)); // No se solapan locuciones.
+    app.utterance().onend();
+    assert.deepEqual(app.tones, [392, 261.63]);
+    assert.ok(buttons.every(b => !b.disabled));
+    for (const button of buttons) {
+      button.click();
+      assert.equal(app.utterance().text, numberToSpanish(Number(button.textContent)));
+      app.utterance().onend();
+      assert.equal(e.correctCount.textContent, '0');
+      assert.equal(e.wrongCount.textContent, '1');
+      assert.deepEqual(app.tones, [392, 261.63]);
+    }
+    assert.equal(buttons.find(b => Number(b.textContent) === target).dataset.result, 'correct');
+    assert.equal(mistake.dataset.result, 'wrong');
+    e.nextNumber.click();
+    assert.ok(e.answerOptions.children.every(b => b.dataset.listenable === undefined));
+    app.utterance().onend();
+    app.select(true).click();
+    app.utterance().onend();
+    assert.deepEqual(app.tones, [392, 261.63, 523.25, 659.25, 783.99]);
+    assert.equal(e.correctCount.textContent, '1');
+    assert.equal(e.wrongCount.textContent, '1');
+  });
+}
+
+test('al avanzar durante la pronunciación de la respuesta no suena el efecto de la ronda anterior', () => {
+  const app = setup();
+  const e = app.els;
+  e.listenNumber.click();
+  app.utterance().onend();
+  app.select(true).click();
+  const staleSpeechEnd = app.utterance().onend;
+  e.nextNumber.click();
+  staleSpeechEnd();
+  assert.deepEqual(app.tones, []);
+  app.utterance().onend();
+  assert.ok(e.answerOptions.children.every(b => !b.disabled && b.dataset.listenable === undefined));
+  assert.equal(e.correctCount.textContent, '1');
 });

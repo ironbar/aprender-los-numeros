@@ -23,6 +23,7 @@ Una web para aprender los números sin distracciones.
 - Elige entre seis opciones: se incluyen números que comparten decena o unidad y, si es distinto, el de las cifras invertidas. Para números de una cifra se mezclan distractores de una y dos cifras.
 - Cada vuelta recorre los 99 números en orden aleatorio y no hay repeticiones consecutivas.
 - Marcador de aciertos y errores. Se cuenta una sola respuesta por ronda; la solución se ilumina en verde y, si hay error, la respuesta elegida aparece en rojo. Pulsa «Siguiente número» para continuar o «Reiniciar» para empezar de cero.
+- Tras contestar en cualquiera de los dos modos de escucha, el juego pronuncia la opción seleccionada y reproduce un efecto de acierto o error mediante Web Audio. Todas las tarjetas muestran un altavoz y se pueden pulsar para escuchar sus números y comparar la pronunciación, sin modificar el marcador.
 - No requiere dependencias ni un servicio de voz propio. La disponibilidad de voces y su conexión dependen del navegador y del sistema operativo.
 
 ## GitHub Pages
